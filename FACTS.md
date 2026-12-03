@@ -41,3 +41,12 @@ _d. counts only usernames in `employee_data.csv` (1,290,903 attempts over 65,604
 | Sunday | 22,234 |
 
 ![Login attempts by day of week](charts/logins_by_day_of_week.png)
+
+## Employee login totals
+
+Saved to [`employee_logins.csv`](employee_logins.csv) — one row per employee, sorted by SuccessfulLogins (descending), ties by UserName (A–Z).
+
+| Fact | Value |
+|---|---|
+| Rows in employee_logins.csv | 1,474 |
+| Employees with no login attempts at all | 1,003 |

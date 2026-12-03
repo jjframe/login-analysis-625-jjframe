@@ -24,6 +24,7 @@ LOGIN_LOG = DATA_DIR / "login_log.csv.gz"
 EMPLOYEES = DATA_DIR / "employee_data.csv"
 FACTS = ROOT / "FACTS.md"
 CHARTS_DIR = ROOT / "charts"
+EMPLOYEE_LOGINS_CSV = ROOT / "employee_logins.csv"
 
 DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -158,6 +159,49 @@ def section_part2(logins: pd.DataFrame, employees: pd.DataFrame) -> list[str]:
     return lines
 
 
+def section_employee_logins(logins: pd.DataFrame, employees: pd.DataFrame) -> list[str]:
+    """Join employees to the log; write per-employee success/failure counts to CSV."""
+    # Count Success / Failure attempts per username.
+    counts = (
+        logins.groupby(["UserName", "LoginSuccess"]).size()
+        .unstack("LoginSuccess")
+        .reindex(columns=["Success", "Failure"])
+    )
+
+    # Left join: every employee gets a row, even with no attempts in the log.
+    joined = employees.merge(counts, left_on="UserName", right_index=True, how="left")
+
+    # An employee with no matching log rows made zero attempts: that is a real
+    # count of 0, not a missing field. Only these two count columns are filled;
+    # nothing else from the join is defaulted.
+    result = pd.DataFrame({
+        "UserName": joined["UserName"],
+        "EmployeeName": joined["FirstName"] + " " + joined["LastName"],
+        "SuccessfulLogins": joined["Success"].fillna(0).astype(int),
+        "FailedLogins": joined["Failure"].fillna(0).astype(int),
+    })
+
+    # Most successful logins first; ties broken by UserName A-Z for a stable order.
+    result = result.sort_values(
+        ["SuccessfulLogins", "UserName"], ascending=[False, True], kind="stable"
+    )
+    result.to_csv(EMPLOYEE_LOGINS_CSV, index=False)
+
+    no_attempts = ((result["SuccessfulLogins"] == 0) & (result["FailedLogins"] == 0)).sum()
+    return [
+        "## Employee login totals",
+        "",
+        f"Saved to [`{EMPLOYEE_LOGINS_CSV.name}`]({EMPLOYEE_LOGINS_CSV.name}) — one row per employee, "
+        "sorted by SuccessfulLogins (descending), ties by UserName (A–Z).",
+        "",
+        "| Fact | Value |",
+        "|---|---|",
+        f"| Rows in {EMPLOYEE_LOGINS_CSV.name} | {len(result):,} |",
+        f"| Employees with no login attempts at all | {no_attempts:,} |",
+        "",
+    ]
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -176,6 +220,7 @@ def main() -> None:
     ]
     lines += section_overview(logins, employees)
     lines += section_part2(logins, employees)
+    lines += section_employee_logins(logins, employees)
 
     FACTS.write_text("\n".join(lines))
     print(f"Wrote {FACTS.name}")
