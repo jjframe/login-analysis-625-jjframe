@@ -6,7 +6,7 @@ This file is entirely yours — `bot.py` never reads or writes it. `FACTS.md`, t
 
 ## Part 2 — Logins by day of week
 
-[Does the day-of-week pattern make sense? Does the chart make anything easier to see than the numbers alone?]
+Yes, the numbers make sense as there may be less employee's logins on the weekend as they may not be working. The chart makes it easier to see as its more visually appearing than just seeing the numbers.
 
 ## Part 3 — The failure-rate list
 
