@@ -26,6 +26,11 @@ FACTS = ROOT / "FACTS.md"
 CHARTS_DIR = ROOT / "charts"
 EMPLOYEE_LOGINS_CSV = ROOT / "employee_logins.csv"
 FAILURE_RATES_CSV = ROOT / "username_failure_rates.csv"
+POST_TERMINATION_CSV = ROOT / "post_termination_logins.csv"
+INACTIVE_CSV = ROOT / "inactive_accounts.csv"
+
+INACTIVE_AS_OF = pd.Timestamp("2022-12-01")   # "as of" date for the inactivity test
+INACTIVE_MIN_DAYS = 30                         # flag at or above this many days
 
 FAILURE_CHART_TOP_N = 15         # usernames shown in the failure-rate chart
 FAILURE_HIGHLIGHT_PCT = 75.0     # bars at or above this failure rate are highlighted
@@ -318,6 +323,141 @@ def section_username_failure_rates(logins: pd.DataFrame) -> list[str]:
     return lines
 
 
+def section_post_termination_logins(logins: pd.DataFrame, employees: pd.DataFrame) -> list[str]:
+    """Logins dated 1+ days after the employee's EndDate."""
+    # Inner join: only logins whose username is an employee. Employees with a
+    # blank EndDate (still employed) keep NaT, and NaT comparisons are False,
+    # so they can never be flagged — a missing EndDate is never treated as a date.
+    joined = logins.merge(employees, on="UserName", how="inner")
+    days_after = (joined["Date"] - joined["EndDate"]).dt.days
+    post = joined[days_after >= 1]
+
+    result = pd.DataFrame({
+        "LogEntry": post["LogEntry"],
+        "EmployeeName": post["FirstName"] + " " + post["LastName"],
+        "EndDate": post["EndDate"].dt.strftime("%Y-%m-%d"),
+        "LoginDate": post["Date"].dt.strftime("%Y-%m-%d"),
+        "LoginSuccess": post["LoginSuccess"],
+    }).sort_values("LogEntry", kind="stable")
+    result.to_csv(POST_TERMINATION_CSV, index=False)
+
+    same_day = (days_after == 0).sum()
+    succeeded = (post["LoginSuccess"] == "Success").sum()
+    by_person = (
+        post.groupby("UserName")
+        .agg(EmployeeName=("FirstName", "first"), LastName=("LastName", "first"),
+             EndDate=("EndDate", "first"), FirstAfter=("Date", "min"),
+             LastAfter=("Date", "max"), Attempts=("LogEntry", "size"),
+             Succeeded=("LoginSuccess", lambda x: (x == "Success").sum()))
+        .sort_values(["Attempts", "EndDate"], ascending=[False, True])
+    )
+
+    lines = [
+        "## Post-termination logins",
+        "",
+        "Rule: login `Date` is 1 or more days after the employee's `EndDate`. "
+        f"Full list saved to [`{POST_TERMINATION_CSV.name}`]({POST_TERMINATION_CSV.name}) "
+        "(sorted by LogEntry ascending).",
+        "",
+        "| Fact | Value |",
+        "|---|---|",
+        f"| Post-termination login attempts | {len(result):,} |",
+        f"| — succeeded | {succeeded:,} |",
+        f"| — failed | {len(result) - succeeded:,} |",
+        f"| Former employees involved | {len(by_person):,} |",
+        f"| Logins on the termination day itself (not flagged) | {same_day:,} |",
+        "",
+        "| UserName | EmployeeName | EndDate | First login after | Last login after | Attempts | Succeeded |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    lines += [
+        f"| {u} | {r.EmployeeName} {r.LastName} | {r.EndDate:%Y-%m-%d} | {r.FirstAfter:%Y-%m-%d} "
+        f"| {r.LastAfter:%Y-%m-%d} | {r.Attempts:,} | {r.Succeeded:,} |"
+        for u, r in by_person.iterrows()
+    ]
+    lines.append("")
+    return lines
+
+
+def section_inactive_accounts(logins: pd.DataFrame, employees: pd.DataFrame) -> list[str]:
+    """Current employees with logins whose last attempt is 30+ days before the as-of date."""
+    current = employees.loc[employees["EndDate"].isna(), "UserName"]
+    current_logins = logins[logins["UserName"].isin(current)]
+
+    def last_dates(df: pd.DataFrame) -> pd.Series:
+        return df.groupby("UserName")["Date"].max()
+
+    # "Logged in" = any attempt. Success-only is computed as a cross-check.
+    last_any = last_dates(current_logins)
+    last_success = last_dates(current_logins[current_logins["LoginSuccess"] == "Success"])
+
+    def flag(last: pd.Series) -> pd.DataFrame:
+        df = last.rename("LastLoginDate").reset_index()
+        df["TimeToLogin"] = (INACTIVE_AS_OF - df["LastLoginDate"]).dt.days
+        return df[df["TimeToLogin"] >= INACTIVE_MIN_DAYS].sort_values(
+            ["TimeToLogin", "UserName"], ascending=[False, True], kind="stable")
+
+    result = flag(last_any)
+    success_only = flag(last_success)
+    same = sorted(result["UserName"]) == sorted(success_only["UserName"])
+
+    out = result.assign(LastLoginDate=result["LastLoginDate"].dt.strftime("%Y-%m-%d"))
+    out.to_csv(INACTIVE_CSV, index=False)
+
+    lines = [
+        "## Inactive accounts (not terminated)",
+        "",
+        f"Rule: blank `EndDate`, at least one login attempt, and last attempt "
+        f"{INACTIVE_MIN_DAYS}+ days before {INACTIVE_AS_OF:%Y-%m-%d}. "
+        f"Saved to [`{INACTIVE_CSV.name}`]({INACTIVE_CSV.name}).",
+        "",
+        "| Fact | Value |",
+        "|---|---|",
+        f"| Current employees | {len(current):,} |",
+        f"| Current employees with at least one attempt | {len(last_any):,} |",
+        f"| Flagged inactive ({INACTIVE_MIN_DAYS}+ days) | {len(result):,} |",
+        f"| Same result using successful logins only | {'Yes' if same else 'No'} |",
+        "",
+        "| UserName | LastLoginDate | TimeToLogin (days) |",
+        "|---|---|---|",
+    ]
+    lines += [f"| {r.UserName} | {r.LastLoginDate} | {r.TimeToLogin} |" for r in out.itertuples()]
+    lines.append("")
+    return lines
+
+
+def section_non_employee_logins(logins: pd.DataFrame, employees: pd.DataFrame) -> list[str]:
+    """Login attempts whose UserName is not in the employee file."""
+    non_emp = logins[~logins["UserName"].isin(employees["UserName"])]
+    succeeded = (non_emp["LoginSuccess"] == "Success").sum()
+    failed = non_emp[non_emp["LoginSuccess"] == "Failure"]
+    by_country = failed["Country"].value_counts()
+    by_country = by_country.sort_index().sort_values(ascending=False, kind="stable")
+    usernames = ", ".join(f"`{u}`" for u in sorted(non_emp["UserName"].unique()))
+
+    lines = [
+        "## Non-employee logins",
+        "",
+        "Login attempts whose `UserName` does not appear in `employee_data.csv`.",
+        "",
+        "| Fact | Value |",
+        "|---|---|",
+        f"| Attempts not matching any employee | {len(non_emp):,} |",
+        f"| — succeeded | {succeeded:,} |",
+        f"| — failed | {len(failed):,} |",
+        f"| Usernames involved | {usernames or 'none'} |",
+        f"| Countries the failures came from | {len(by_country):,} |",
+        "",
+        "### Failures by country",
+        "",
+        "| Country | Failed attempts |",
+        "|---|---|",
+    ]
+    lines += [f"| {c} | {n:,} |" for c, n in by_country.items()]
+    lines.append("")
+    return lines
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -338,6 +478,9 @@ def main() -> None:
     lines += section_part2(logins, employees)
     lines += section_employee_logins(logins, employees)
     lines += section_username_failure_rates(logins)
+    lines += section_post_termination_logins(logins, employees)
+    lines += section_inactive_accounts(logins, employees)
+    lines += section_non_employee_logins(logins, employees)
 
     FACTS.write_text("\n".join(lines))
     print(f"Wrote {FACTS.name}")

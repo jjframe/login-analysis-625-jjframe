@@ -84,3 +84,98 @@ Full ranking of all usernames in the log saved to [`username_failure_rates.csv`]
 | 15 | MForrestor62 | 1,161 | 427 | 36.78% |
 
 ![Top 15 usernames by login failure rate](charts/username_failure_rates.png)
+
+## Post-termination logins
+
+Rule: login `Date` is 1 or more days after the employee's `EndDate`. Full list saved to [`post_termination_logins.csv`](post_termination_logins.csv) (sorted by LogEntry ascending).
+
+| Fact | Value |
+|---|---|
+| Post-termination login attempts | 4,595 |
+| — succeeded | 3,413 |
+| — failed | 1,182 |
+| Former employees involved | 5 |
+| Logins on the termination day itself (not flagged) | 88 |
+
+| UserName | EmployeeName | EndDate | First login after | Last login after | Attempts | Succeeded |
+|---|---|---|---|---|---|---|
+| KMathwen54 | Kameko Mathwen | 2013-09-14 | 2022-05-02 | 2022-11-30 | 3,255 | 2,289 |
+| BAldington1 | Bancroft Aldington | 2022-10-04 | 2022-10-05 | 2022-11-29 | 458 | 379 |
+| DOlech99 | Dennie Olech | 2022-09-28 | 2022-09-29 | 2022-11-30 | 440 | 409 |
+| HMacMenamin51 | Hugues MacMenamin | 2022-11-18 | 2022-11-21 | 2022-11-30 | 319 | 239 |
+| RGiannoni72 | Richard Giannoni | 2022-11-22 | 2022-11-23 | 2022-11-30 | 123 | 97 |
+
+## Inactive accounts (not terminated)
+
+Rule: blank `EndDate`, at least one login attempt, and last attempt 30+ days before 2022-12-01. Saved to [`inactive_accounts.csv`](inactive_accounts.csv).
+
+| Fact | Value |
+|---|---|
+| Current employees | 469 |
+| Current employees with at least one attempt | 466 |
+| Flagged inactive (30+ days) | 2 |
+| Same result using successful logins only | Yes |
+
+| UserName | LastLoginDate | TimeToLogin (days) |
+|---|---|---|
+| AFilon70 | 2022-08-16 | 107 |
+| EJeanneau51 | 2022-10-17 | 45 |
+
+## Non-employee logins
+
+Login attempts whose `UserName` does not appear in `employee_data.csv`.
+
+| Fact | Value |
+|---|---|
+| Attempts not matching any employee | 1,277 |
+| — succeeded | 0 |
+| — failed | 1,277 |
+| Usernames involved | `Admin` |
+| Countries the failures came from | 42 |
+
+### Failures by country
+
+| Country | Failed attempts |
+|---|---|
+| China | 220 |
+| Canada | 168 |
+| Germany | 159 |
+| United Kingdom | 96 |
+| Taiwan | 63 |
+| Australia | 56 |
+| Hong Kong S.A.R. | 55 |
+| South Korea | 51 |
+| Netherlands | 42 |
+| Italy | 40 |
+| India | 39 |
+| Japan | 32 |
+| Belgium | 31 |
+| Colombia | 21 |
+| Switzerland | 20 |
+| Israel | 18 |
+| Mexico | 17 |
+| Spain | 16 |
+| Thailand | 13 |
+| Turkey | 13 |
+| Sweden | 10 |
+| France | 9 |
+| New Zealand | 9 |
+| Austria | 8 |
+| Finland | 6 |
+| Russia | 6 |
+| Brazil | 5 |
+| Greece | 5 |
+| Kenya | 5 |
+| Malaysia | 5 |
+| Norway | 5 |
+| Trinidad and Tobago | 5 |
+| Bahamas | 4 |
+| Costa Rica | 4 |
+| Czechia | 4 |
+| Guatemala | 4 |
+| Ireland | 4 |
+| Uruguay | 4 |
+| Chile | 2 |
+| Denmark | 1 |
+| Philippines | 1 |
+| Vietnam | 1 |
