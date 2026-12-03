@@ -50,3 +50,37 @@ Saved to [`employee_logins.csv`](employee_logins.csv) — one row per employee, 
 |---|---|
 | Rows in employee_logins.csv | 1,474 |
 | Employees with no login attempts at all | 1,003 |
+
+## Username failure rates
+
+Full ranking of all usernames in the log saved to [`username_failure_rates.csv`](username_failure_rates.csv) (sorted by failure rate descending; ties by more attempts, then UserName A–Z).
+
+| Fact | Value |
+|---|---|
+| Usernames ranked | 472 |
+| Fewest attempts by any username | 279 |
+| Overall failure rate (all attempts) | 19.85% |
+| Median username failure rate | 18.69% |
+| Usernames at or above 75% failure | 2 |
+
+### Top 15 by failure rate
+
+| Rank | UserName | Attempts | Failed | Failure rate |
+|---|---|---|---|---|
+| 1 | Admin | 1,277 | 1,277 | 100.00% |
+| 2 | EJeanneau51 | 10,526 | 8,630 | 81.99% |
+| 3 | ABragger43 | 2,504 | 1,429 | 57.07% |
+| 4 | LEvennett22 | 1,473 | 786 | 53.36% |
+| 5 | MVedeniktov67 | 2,569 | 1,218 | 47.41% |
+| 6 | GDunstone64 | 2,580 | 1,215 | 47.09% |
+| 7 | MCowdray63 | 1,239 | 570 | 46.00% |
+| 8 | EMaclaine19 | 2,235 | 1,008 | 45.10% |
+| 9 | SSpeariett40 | 1,320 | 580 | 43.94% |
+| 10 | EDoveston85 | 4,220 | 1,748 | 41.42% |
+| 11 | JGuerra86 | 2,266 | 928 | 40.95% |
+| 12 | WDeller12 | 1,643 | 654 | 39.81% |
+| 13 | ZGirodias96 | 2,090 | 816 | 39.04% |
+| 14 | LMaylor89 | 1,356 | 510 | 37.61% |
+| 15 | MForrestor62 | 1,161 | 427 | 36.78% |
+
+![Top 15 usernames by login failure rate](charts/username_failure_rates.png)

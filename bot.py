@@ -25,6 +25,10 @@ EMPLOYEES = DATA_DIR / "employee_data.csv"
 FACTS = ROOT / "FACTS.md"
 CHARTS_DIR = ROOT / "charts"
 EMPLOYEE_LOGINS_CSV = ROOT / "employee_logins.csv"
+FAILURE_RATES_CSV = ROOT / "username_failure_rates.csv"
+
+FAILURE_CHART_TOP_N = 15         # usernames shown in the failure-rate chart
+FAILURE_HIGHLIGHT_PCT = 75.0     # bars at or above this failure rate are highlighted
 
 DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -33,6 +37,8 @@ BAR_COLOR = "#257de0"
 TEXT_PRIMARY = "#191919"
 TEXT_SECONDARY = "#666666"
 GRID_COLOR = "#e5e5e5"
+FLAG_COLOR = "#dc3c3d"     # highlighted (flagged) bars
+MUTED_COLOR = "#b4b4b4"    # everything else
 
 
 # ---------------------------------------------------------------------------
@@ -202,6 +208,116 @@ def section_employee_logins(logins: pd.DataFrame, employees: pd.DataFrame) -> li
     ]
 
 
+def chart_username_failure_rates(top: pd.DataFrame, overall_pct: float) -> Path:
+    """Horizontal bars of the highest failure-rate usernames; flagged bars in red."""
+    CHARTS_DIR.mkdir(exist_ok=True)
+    path = CHARTS_DIR / "username_failure_rates.png"
+
+    data = top.iloc[::-1]  # barh draws bottom-up; reverse so rank 1 is on top
+    flagged = data["FailureRatePct"] >= FAILURE_HIGHLIGHT_PCT
+    colors = [FLAG_COLOR if f else MUTED_COLOR for f in flagged]
+
+    fig, ax = plt.subplots(figsize=(9, 6.5), dpi=150)
+    bars = ax.barh(data["UserName"], data["FailureRatePct"], color=colors,
+                   height=0.7, zorder=2)
+
+    for bar, (_, row), is_flag in zip(bars, data.iterrows(), flagged):
+        ax.annotate(
+            f"{row['FailureRatePct']:.1f}%  ({row['FailedLogins']:,} of {row['TotalAttempts']:,})",
+            (bar.get_width(), bar.get_y() + bar.get_height() / 2),
+            xytext=(5, 0), textcoords="offset points", ha="left", va="center",
+            fontsize=8.5, color=TEXT_PRIMARY, fontweight="bold" if is_flag else "normal",
+        )
+
+    ax.axvline(overall_pct, color=TEXT_SECONDARY, linestyle="--", linewidth=1, zorder=3)
+    ax.annotate(f"Overall failure rate {overall_pct:.2f}%", (overall_pct, 1.0),
+                xycoords=("data", "axes fraction"), xytext=(4, -2),
+                textcoords="offset points", ha="left", va="top",
+                fontsize=8.5, color=TEXT_SECONDARY)
+
+    ax.set_title(f"Top {len(top)} usernames by login failure rate", loc="left",
+                 fontsize=13, color=TEXT_PRIMARY, pad=24)
+    ax.text(0, 1.02,
+            f"Red = failure rate \u2265 {FAILURE_HIGHLIGHT_PCT:.0f}%   \u00b7   "
+            "labels show failed of total attempts",
+            transform=ax.transAxes, fontsize=9, color=TEXT_SECONDARY, va="bottom")
+    ax.set_xlabel("Failure rate (% of that username's attempts)", color=TEXT_SECONDARY)
+    ax.set_xlim(0, 125)
+    ax.set_xticks(range(0, 101, 25))
+    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:.0f}%"))
+    ax.grid(axis="x", color=GRID_COLOR, linewidth=0.8, zorder=0)
+    ax.tick_params(colors=TEXT_SECONDARY, length=0)
+    for label, is_flag in zip(ax.get_yticklabels(), flagged):
+        label.set_color(TEXT_PRIMARY)
+        if is_flag:
+            label.set_fontweight("bold")
+    for side in ("top", "right", "bottom"):
+        ax.spines[side].set_visible(False)
+    ax.spines["left"].set_color(TEXT_SECONDARY)
+
+    fig.tight_layout()
+    fig.savefig(path, facecolor="white")
+    plt.close(fig)
+    return path
+
+
+def section_username_failure_rates(logins: pd.DataFrame) -> list[str]:
+    """Failure rate for every username in the log (employees and non-employees)."""
+    rates = (
+        logins.assign(Failed=logins["LoginSuccess"] == "Failure")
+        .groupby("UserName")
+        .agg(TotalAttempts=("Failed", "size"), FailedLogins=("Failed", "sum"))
+        .reset_index()
+    )
+    rates["FailedLogins"] = rates["FailedLogins"].astype(int)
+    rates["FailureRatePct"] = (rates["FailedLogins"] / rates["TotalAttempts"] * 100).round(2)
+
+    # Highest rate first; ties by more attempts, then UserName A-Z.
+    rates = rates.sort_values(
+        ["FailureRatePct", "TotalAttempts", "UserName"],
+        ascending=[False, False, True], kind="stable",
+    ).reset_index(drop=True)
+    rates.insert(0, "Rank", range(1, len(rates) + 1))
+    rates.to_csv(FAILURE_RATES_CSV, index=False)
+
+    overall_pct = (logins["LoginSuccess"] == "Failure").mean() * 100
+    median_pct = rates["FailureRatePct"].median()
+    top = rates.head(FAILURE_CHART_TOP_N)
+    chart_rel = chart_username_failure_rates(top, overall_pct).relative_to(ROOT).as_posix()
+    n_flagged = (rates["FailureRatePct"] >= FAILURE_HIGHLIGHT_PCT).sum()
+
+    lines = [
+        "## Username failure rates",
+        "",
+        f"Full ranking of all usernames in the log saved to "
+        f"[`{FAILURE_RATES_CSV.name}`]({FAILURE_RATES_CSV.name}) "
+        "(sorted by failure rate descending; ties by more attempts, then UserName A–Z).",
+        "",
+        "| Fact | Value |",
+        "|---|---|",
+        f"| Usernames ranked | {len(rates):,} |",
+        f"| Fewest attempts by any username | {rates['TotalAttempts'].min():,} |",
+        f"| Overall failure rate (all attempts) | {overall_pct:.2f}% |",
+        f"| Median username failure rate | {median_pct:.2f}% |",
+        f"| Usernames at or above {FAILURE_HIGHLIGHT_PCT:.0f}% failure | {n_flagged:,} |",
+        "",
+        f"### Top {len(top)} by failure rate",
+        "",
+        "| Rank | UserName | Attempts | Failed | Failure rate |",
+        "|---|---|---|---|---|",
+    ]
+    lines += [
+        f"| {r.Rank} | {r.UserName} | {r.TotalAttempts:,} | {r.FailedLogins:,} | {r.FailureRatePct:.2f}% |"
+        for r in top.itertuples()
+    ]
+    lines += [
+        "",
+        f"![Top {len(top)} usernames by login failure rate]({chart_rel})",
+        "",
+    ]
+    return lines
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -221,6 +337,7 @@ def main() -> None:
     lines += section_overview(logins, employees)
     lines += section_part2(logins, employees)
     lines += section_employee_logins(logins, employees)
+    lines += section_username_failure_rates(logins)
 
     FACTS.write_text("\n".join(lines))
     print(f"Wrote {FACTS.name}")
