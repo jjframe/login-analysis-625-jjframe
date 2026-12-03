@@ -10,14 +10,13 @@ Yes, the numbers make sense as there may be less employee's logins on the weeken
 
 ## Part 3 — The failure-rate list
 
-[What did you notice at the very top of the username failure-rate ranking, and why is it suspicious?]
 I noticed that Admin had a 100% failure rate. This is suspicious because it wasn't in the employee data csv so it could come from people trying to get into the account by guessing a random username.
 
-**Post-termination logins:** [A sentence or two describing what you found.]
+**Post-termination logins:** There were 4,595 logins by 5 former employees: 3,413 succeeded and 1,182 failed.
 
-**Inactive accounts (30+ days, not terminated):** [A sentence or two describing what you found.]
+**Inactive accounts (30+ days, not terminated):** 2 Accounts were flagged that were inactive, AFilon70 and EJeanneau51
 
-**Non-employee logins:** [A sentence or two describing what you found.]
+**Non-employee logins:** There were 1277 attempts for non-employee logins all from the Admin username 
 
 ## Part 4 — Who deleted the records
 
