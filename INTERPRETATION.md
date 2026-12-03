@@ -1,22 +1,22 @@
 # Findings and Interpretation
 
-**Course/NetID:** ACC 625, jjframe
+**Acc 625/jjframe:** 
 
 This file is entirely yours — `bot.py` never reads or writes it. `FACTS.md`, the CSVs, and the charts are the computed half of this lab; this file is the judgment half. Replace every bracketed placeholder below with your actual answer. A few sentences per item is normally enough.
 
 ## Part 2 — Logins by day of week
 
-[Does the day-of-week pattern make sense? Does the chart make anything easier to see than the numbers alone?]
+Yes, the numbers make sense as there may be less employee's logins on the weekend as they may not be working. The chart makes it easier to see as its more visually appearing than just seeing the numbers.
 
 ## Part 3 — The failure-rate list
 
-[What did you notice at the very top of the username failure-rate ranking, and why is it suspicious?]
+I noticed that Admin had a 100% failure rate. This is suspicious because it wasn't in the employee data csv so it could come from people trying to get into the account by guessing a random username.
 
-**Post-termination logins:** [A sentence or two describing what you found.]
+**Post-termination logins:** There were 4,595 logins by 5 former employees: 3,413 succeeded and 1,182 failed.
 
-**Inactive accounts (30+ days, not terminated):** [A sentence or two describing what you found.]
+**Inactive accounts (30+ days, not terminated):** 2 Accounts were flagged that were inactive, AFilon70 and EJeanneau51
 
-**Non-employee logins:** [A sentence or two describing what you found.]
+**Non-employee logins:** There were 1277 attempts for non-employee logins all from the Admin username 
 
 ## Part 4 — Who deleted the records
 
