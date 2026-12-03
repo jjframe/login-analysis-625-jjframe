@@ -11,6 +11,7 @@ Yes, the numbers make sense as there may be less employee's logins on the weeken
 ## Part 3 — The failure-rate list
 
 [What did you notice at the very top of the username failure-rate ranking, and why is it suspicious?]
+I noticed that Admin had a 100% failure rate. This is suspicious because it wasn't in the employee data csv so it could come from people trying to get into the account by guessing a random username.
 
 **Post-termination logins:** [A sentence or two describing what you found.]
 
