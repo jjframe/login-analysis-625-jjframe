@@ -267,3 +267,30 @@ Usernames in the log that made zero attempts on all 13 gap dates, ranked by acti
 Successful logins by EJeanneau51 that day: 1 — 08:24:40 from Illinois, United States.
 
 ![Holiday login attempts vs. baseline](charts/holiday_logins_vs_baseline.png)
+
+## Travel distance between consecutive U.S. logins
+
+**Method:** U.S. logins only, each username's logins in time order; every consecutive pair is compared. Distance uses the haversine (great-circle) formula, Earth radius 3,958.8 miles. Implied speed = distance ÷ hours between the logins.
+
+**Expectation:** logging in from two places far apart means the person travelled between them, so the time between the logins must be long enough for that trip. **A pair is flagged when** the distance is at least 100 miles (well above approximate-coordinate jitter) **and** the implied speed is over 65 mph (faster than anyone could drive, so they would have to fly). Pairs involving the IP-geolocation placeholder point (38.0, -97.0) ("somewhere in the U.S.", labelled Kansas) are excluded — it is not a real location. Flagged pairs saved to [`distance_flags.csv`](distance_flags.csv).
+
+| Fact | Value |
+|---|---|
+| U.S. logins | 1,282,459 |
+| Consecutive pairs compared | 1,281,988 |
+| Pairs where the location changed | 41,205 |
+| — of those, same-day | 0 |
+| Pairs excluded (placeholder location) | 21,136 |
+| Location changes with zero elapsed time | 0 |
+| **Flagged pairs** | **46** |
+| **— flagged on the same day** | **0** |
+| Usernames flagged | 1 |
+| Pairs over 500 mph (physically impossible) | 0 |
+| Fastest implied speed of any pair | 219.4 mph |
+| Fastest unflagged pair of 100+ miles | 54.9 mph |
+
+| UserName | Flagged pairs | Miles | Hours between | Implied mph | Routes |
+|---|---|---|---|---|---|
+| MPiddlesden66 | 46 | 1,762–1,788 | 8.1–23.9 | 74–219 | California → Illinois (20), Illinois → California (26) |
+
+![Distance vs. time between consecutive U.S. logins](charts/login_distance_vs_time.png)
