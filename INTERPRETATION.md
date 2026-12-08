@@ -87,5 +87,4 @@ The next step is to ask HR or the manager whether this user really splits time b
   
 ## Part 7 — What we found on our own
 
-[What did you look for? What (if anything) did you find? Do you think it's worth escalating? What's one additional check that would help you decide?]
 I looked at that there was no sign that accounts were locked out after repeated failures, I found that 1039 runs had 5 or more failures in a row and almost all of them ended with the user getting in, one of the longest was 16 in a row. I think it's worth escalating as this could stop less repeated failures and people who shouldn't get in. One check would be to see how their current lockout and password policy is now and how we could improve on it.
