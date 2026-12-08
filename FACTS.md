@@ -179,3 +179,91 @@ Login attempts whose `UserName` does not appear in `employee_data.csv`.
 | Denmark | 1 |
 | Philippines | 1 |
 | Vietnam | 1 |
+
+## Missing LogEntry records
+
+Rule: `LogEntry` should increase by exactly 1 per attempt with no gaps. Every missing ID saved to [`missing_log_entries.csv`](missing_log_entries.csv) (ascending).
+
+| Fact | Value |
+|---|---|
+| Expected IDs (5,042,020 to 6,334,638) | 1,292,619 |
+| Rows in the log | 1,292,180 |
+| Duplicate LogEntry IDs | 0 |
+| **Missing LogEntry IDs** | **439** |
+| Separate gaps | 418 |
+| Gap sizes | 399 gap(s) of 1, 17 gap(s) of 2, 2 gap(s) of 3 |
+| Days with gaps | 13 |
+
+### Gaps by date
+
+Each gap is dated by the record just before it. Times are the record before the first gap and the record after the last gap that day.
+
+| Date | Day | Gaps | Missing IDs | First gap after | Last gap before |
+|---|---|---|---|---|---|
+| 2022-05-28 | Sat | 34 | 36 | 11:59:03 | 2022-05-28 20:33:43 |
+| 2022-05-30 | Mon | 1 | 1 | 15:06:30 | 2022-05-30 15:13:53 |
+| 2022-05-31 | Tue | 19 | 20 | 11:52:16 | 2022-05-31 15:16:41 |
+| 2022-06-01 | Wed | 53 | 56 | 11:50:34 | 2022-06-01 23:50:56 |
+| 2022-06-02 | Thu | 32 | 32 | 11:52:09 | 2022-06-02 18:53:08 |
+| 2022-06-07 | Tue | 31 | 32 | 11:54:44 | 2022-06-07 19:00:32 |
+| 2022-08-02 | Tue | 24 | 24 | 11:49:19 | 2022-08-02 17:14:01 |
+| 2022-08-03 | Wed | 42 | 44 | 11:58:49 | 2022-08-03 21:30:37 |
+| 2022-08-04 | Thu | 58 | 63 | 11:51:15 | 2022-08-04 23:48:33 |
+| 2022-08-05 | Fri | 11 | 12 | 11:57:09 | 2022-08-05 13:44:10 |
+| 2022-08-06 | Sat | 15 | 16 | 11:56:52 | 2022-08-06 15:04:59 |
+| 2022-08-08 | Mon | 57 | 59 | 11:57:48 | 2022-08-09 05:49:22 |
+| 2022-08-09 | Tue | 41 | 44 | 11:49:52 | 2022-08-09 20:59:38 |
+
+### Usernames with no attempts on any gap date
+
+Usernames in the log that made zero attempts on all 13 gap dates, ranked by active days. Compare their usual daily volume with **33.8 missing IDs per gap date** (439 ÷ 13).
+
+| UserName | Active days | Attempts | Avg attempts per active day | Earliest login hour | First active | Last active |
+|---|---|---|---|---|---|---|
+| DSketch54 | 122 | 4,213 | 34.5 | 11:00 | 2022-05-04 | 2022-11-30 |
+
+**DSketch54 — activity around the gap dates**
+
+| Gap date | Last active before | Next active after |
+|---|---|---|
+| 2022-05-28 | 2022-05-27 | 2022-06-08 |
+| 2022-05-30 | 2022-05-27 | 2022-06-08 |
+| 2022-05-31 | 2022-05-27 | 2022-06-08 |
+| 2022-06-01 | 2022-05-27 | 2022-06-08 |
+| 2022-06-02 | 2022-05-27 | 2022-06-08 |
+| 2022-06-07 | 2022-05-27 | 2022-06-08 |
+| 2022-08-02 | 2022-07-30 | 2022-08-11 |
+| 2022-08-03 | 2022-07-30 | 2022-08-11 |
+| 2022-08-04 | 2022-07-30 | 2022-08-11 |
+| 2022-08-05 | 2022-07-30 | 2022-08-11 |
+| 2022-08-06 | 2022-07-30 | 2022-08-11 |
+| 2022-08-08 | 2022-07-30 | 2022-08-11 |
+| 2022-08-09 | 2022-07-30 | 2022-08-11 |
+
+## Holidays
+
+**Expectation:** the company is closed, so a holiday should look like a quiet weekend day — far below a normal weekday. **Baseline:** the average of the same weekday within ±4 weeks of the holiday, excluding the holidays themselves (fewer days where the log's date range cuts the window short). Saved to [`holiday_summary.csv`](holiday_summary.csv).
+
+| Holiday | Date | Actual attempts | Baseline | % of baseline | Distinct users (baseline) | Non-US attempts | Actual excl. non-US |
+|---|---|---|---|---|---|---|---|
+| Memorial Day | 2022-05-30 (Mon) | 164 | 8,221.9 (8 days) | 2.0% | 114 (415.2) | 0 | 164 |
+| Independence Day | 2022-07-04 (Mon) | 8,533 | 8,218.4 (8 days) | 103.8% | 73 (417.6) | 8,444 | 89 |
+| Labor Day | 2022-09-05 (Mon) | 169 | 7,943.0 (8 days) | 2.1% | 119 (410.0) | 0 | 169 |
+| Thanksgiving | 2022-11-24 (Thu) | 180 | 8,453.0 (4 days) | 2.1% | 124 (416.0) | 0 | 180 |
+
+| Comparison point (non-holiday days) | Avg attempts |
+|---|---|
+| Weekend day | 1,347.3 |
+| Sunday | 717.2 |
+
+### Independence Day: attempts from outside the US
+
+8,444 of 8,533 attempts came from outside the US. Top locations: Pyongyang, North Korea (8,444).
+
+| UserName | Attempts | Failed | Distinct IPs | First | Last |
+|---|---|---|---|---|---|
+| EJeanneau51 | 8,444 | 8,444 | 100 | 04:11:00 | 06:31:43 |
+
+Successful logins by EJeanneau51 that day: 1 — 08:24:40 from Illinois, United States.
+
+![Holiday login attempts vs. baseline](charts/holiday_logins_vs_baseline.png)

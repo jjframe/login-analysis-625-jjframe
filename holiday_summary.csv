@@ -1,0 +1,5 @@
+Holiday,Date,Weekday,ActualAttempts,ActualSuccesses,ActualFailures,ActualDistinctUsers,NonHomeCountryAttempts,ActualExclNonHomeCountry,BaselineAttempts,BaselineDistinctUsers,BaselineDays,BaselineDates,PctOfBaseline,AllYearSameWeekdayAvg
+Memorial Day,2022-05-30,Monday,164,134,30,114,0,164,8221.9,415.2,8,2022-05-02 2022-05-09 2022-05-16 2022-05-23 2022-06-06 2022-06-13 2022-06-20 2022-06-27,2.0,8094.8
+Independence Day,2022-07-04,Monday,8533,75,8458,73,8444,89,8218.4,417.6,8,2022-06-06 2022-06-13 2022-06-20 2022-06-27 2022-07-11 2022-07-18 2022-07-25 2022-08-01,103.8,8094.8
+Labor Day,2022-09-05,Monday,169,139,30,119,0,169,7943.0,410.0,8,2022-08-08 2022-08-15 2022-08-22 2022-08-29 2022-09-12 2022-09-19 2022-09-26 2022-10-03,2.1,8094.8
+Thanksgiving,2022-11-24,Thursday,180,139,41,124,0,180,8453.0,416.0,4,2022-10-27 2022-11-03 2022-11-10 2022-11-17,2.1,8003.7
