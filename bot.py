@@ -28,6 +28,7 @@ EMPLOYEE_LOGINS_CSV = ROOT / "employee_logins.csv"
 FAILURE_RATES_CSV = ROOT / "username_failure_rates.csv"
 POST_TERMINATION_CSV = ROOT / "post_termination_logins.csv"
 INACTIVE_CSV = ROOT / "inactive_accounts.csv"
+MISSING_LOG_CSV = ROOT / "missing_log_entries.csv"
 
 INACTIVE_AS_OF = pd.Timestamp("2022-12-01")   # "as of" date for the inactivity test
 INACTIVE_MIN_DAYS = 30                         # flag at or above this many days
@@ -458,6 +459,115 @@ def section_non_employee_logins(logins: pd.DataFrame, employees: pd.DataFrame) -
     return lines
 
 
+def section_missing_log_entries(logins: pd.DataFrame) -> list[str]:
+    """Missing LogEntry IDs (should increase by exactly 1) plus evidence on whose records they were."""
+    ids = logins["LogEntry"]
+    duplicates = ids.duplicated().sum()
+    full_range = pd.RangeIndex(ids.min(), ids.max() + 1)
+    missing = full_range.difference(pd.Index(ids)).sort_values()
+    pd.DataFrame({"LogEntry": missing}).to_csv(MISSING_LOG_CSV, index=False)
+
+    lines = [
+        "## Missing LogEntry records",
+        "",
+        "Rule: `LogEntry` should increase by exactly 1 per attempt with no gaps. "
+        f"Every missing ID saved to [`{MISSING_LOG_CSV.name}`]({MISSING_LOG_CSV.name}) (ascending).",
+        "",
+        "| Fact | Value |",
+        "|---|---|",
+        f"| Expected IDs ({ids.min():,} to {ids.max():,}) | {len(full_range):,} |",
+        f"| Rows in the log | {len(ids):,} |",
+        f"| Duplicate LogEntry IDs | {duplicates:,} |",
+        f"| **Missing LogEntry IDs** | **{len(missing):,}** |",
+    ]
+    if len(missing) == 0:
+        return lines + [""]
+
+    # Group consecutive missing IDs into gaps.
+    m = pd.Series(missing)
+    gap_id = (m.diff() != 1).cumsum()
+    gaps = m.groupby(gap_id).agg(Start="min", End="max", Size="size").reset_index(drop=True)
+
+    # Locate each gap by the record just before it and the record just after it.
+    by_id = logins.set_index("LogEntry")
+    before = by_id.loc[gaps["Start"] - 1]
+    after = by_id.loc[gaps["End"] + 1]
+    gaps["GapDate"] = before["Date"].dt.strftime("%Y-%m-%d").to_numpy()
+    gaps["Before"] = before["Timestamp"].to_numpy()
+    gaps["After"] = after["Timestamp"].to_numpy()
+
+    size_counts = gaps["Size"].value_counts().sort_index()
+    by_date = gaps.groupby("GapDate").agg(
+        Gaps=("Size", "size"), Missing=("Size", "sum"),
+        FirstGapAfter=("Before", "min"), LastGapBefore=("After", "max"),
+    )
+
+    lines += [
+        f"| Separate gaps | {len(gaps):,} |",
+        "| Gap sizes | " + ", ".join(f"{n:,} gap(s) of {k}" for k, n in size_counts.items()) + " |",
+        f"| Days with gaps | {len(by_date):,} |",
+        "",
+        "### Gaps by date",
+        "",
+        "Each gap is dated by the record just before it. Times are the record before the "
+        "first gap and the record after the last gap that day.",
+        "",
+        "| Date | Day | Gaps | Missing IDs | First gap after | Last gap before |",
+        "|---|---|---|---|---|---|",
+    ]
+    lines += [
+        f"| {d} | {pd.Timestamp(d):%a} | {r.Gaps} | {r.Missing} | {r.FirstGapAfter:%H:%M:%S} "
+        f"| {r.LastGapBefore:%Y-%m-%d %H:%M:%S} |"
+        for d, r in by_date.iterrows()
+    ]
+
+    # Evidence: whose records could be missing? Usernames active in the log that
+    # have no attempts at all on any gap date, ranked by how active they normally are.
+    gap_dates = pd.to_datetime(by_date.index)
+    on_gap_days = set(logins.loc[logins["Date"].isin(gap_dates), "UserName"])
+    profile = logins.groupby("UserName").agg(
+        ActiveDays=("Date", "nunique"), Attempts=("LogEntry", "size"),
+        FirstActive=("Date", "min"), LastActive=("Date", "max"),
+        EarliestHour=("Timestamp", lambda t: t.dt.hour.min()),
+    )
+    absent = profile[~profile.index.isin(on_gap_days)].copy()
+    absent["AvgPerActiveDay"] = (absent["Attempts"] / absent["ActiveDays"]).round(1)
+    absent = absent.sort_values(["ActiveDays", "Attempts"], ascending=False)
+    missing_per_gap_day = len(missing) / len(by_date)
+
+    lines += [
+        "",
+        "### Usernames with no attempts on any gap date",
+        "",
+        f"Usernames in the log that made zero attempts on all {len(by_date)} gap dates, "
+        "ranked by active days. Compare their usual daily volume with "
+        f"**{missing_per_gap_day:.1f} missing IDs per gap date** "
+        f"({len(missing):,} ÷ {len(by_date)}).",
+        "",
+        "| UserName | Active days | Attempts | Avg attempts per active day | Earliest login hour "
+        "| First active | Last active |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    lines += [
+        f"| {u} | {r.ActiveDays} | {r.Attempts:,} | {r.AvgPerActiveDay} | {r.EarliestHour:02d}:00 "
+        f"| {r.FirstActive:%Y-%m-%d} | {r.LastActive:%Y-%m-%d} |"
+        for u, r in absent.iterrows()
+    ] or ["| _none_ | | | | | | |"]
+
+    # For each such username: last active day before and first after each gap stretch.
+    for u in absent.index[:3]:
+        days = pd.Series(sorted(logins.loc[logins["UserName"] == u, "Date"].unique()))
+        lines += ["", f"**{u} — activity around the gap dates**", "",
+                  "| Gap date | Last active before | Next active after |", "|---|---|---|"]
+        for d in gap_dates:
+            prev = days[days < d].max()
+            nxt = days[days > d].min()
+            lines.append(f"| {d:%Y-%m-%d} | {prev:%Y-%m-%d} | {nxt:%Y-%m-%d} |"
+                         if pd.notna(prev) and pd.notna(nxt) else f"| {d:%Y-%m-%d} | — | — |")
+    lines.append("")
+    return lines
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -481,6 +591,7 @@ def main() -> None:
     lines += section_post_termination_logins(logins, employees)
     lines += section_inactive_accounts(logins, employees)
     lines += section_non_employee_logins(logins, employees)
+    lines += section_missing_log_entries(logins)
 
     FACTS.write_text("\n".join(lines))
     print(f"Wrote {FACTS.name}")
