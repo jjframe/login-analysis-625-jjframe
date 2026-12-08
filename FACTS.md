@@ -239,3 +239,31 @@ Usernames in the log that made zero attempts on all 13 gap dates, ranked by acti
 | 2022-08-06 | 2022-07-30 | 2022-08-11 |
 | 2022-08-08 | 2022-07-30 | 2022-08-11 |
 | 2022-08-09 | 2022-07-30 | 2022-08-11 |
+
+## Holidays
+
+**Expectation:** the company is closed, so a holiday should look like a quiet weekend day — far below a normal weekday. **Baseline:** the average of the same weekday within ±4 weeks of the holiday, excluding the holidays themselves (fewer days where the log's date range cuts the window short). Saved to [`holiday_summary.csv`](holiday_summary.csv).
+
+| Holiday | Date | Actual attempts | Baseline | % of baseline | Distinct users (baseline) | Non-US attempts | Actual excl. non-US |
+|---|---|---|---|---|---|---|---|
+| Memorial Day | 2022-05-30 (Mon) | 164 | 8,221.9 (8 days) | 2.0% | 114 (415.2) | 0 | 164 |
+| Independence Day | 2022-07-04 (Mon) | 8,533 | 8,218.4 (8 days) | 103.8% | 73 (417.6) | 8,444 | 89 |
+| Labor Day | 2022-09-05 (Mon) | 169 | 7,943.0 (8 days) | 2.1% | 119 (410.0) | 0 | 169 |
+| Thanksgiving | 2022-11-24 (Thu) | 180 | 8,453.0 (4 days) | 2.1% | 124 (416.0) | 0 | 180 |
+
+| Comparison point (non-holiday days) | Avg attempts |
+|---|---|
+| Weekend day | 1,347.3 |
+| Sunday | 717.2 |
+
+### Independence Day: attempts from outside the US
+
+8,444 of 8,533 attempts came from outside the US. Top locations: Pyongyang, North Korea (8,444).
+
+| UserName | Attempts | Failed | Distinct IPs | First | Last |
+|---|---|---|---|---|---|
+| EJeanneau51 | 8,444 | 8,444 | 100 | 04:11:00 | 06:31:43 |
+
+Successful logins by EJeanneau51 that day: 1 — 08:24:40 from Illinois, United States.
+
+![Holiday login attempts vs. baseline](charts/holiday_logins_vs_baseline.png)
