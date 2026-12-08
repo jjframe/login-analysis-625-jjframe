@@ -22,17 +22,20 @@ I noticed that Admin had a 100% failure rate. This is suspicious because it wasn
 
 Your candidate and one-sentence reasoning:
 
-[Your answer and reasoning.]
+My answer of who deleted the records is David Sketch because they have no activity on the 13 gap days and no other users were heavily absent on the gap days. He also never logs in before 11 am and on gap days the gap starts at 11:50.
 
 The agent's take:
-- Agent's answer: [paste it]
-- Do you agree? [yes/no, and why or why not]
+- Agent's answer: Justification: David Sketch is the only user with no logins on any of the 13 gap days, no other user is heavily absent on those days, and the gaps all begin at 11:50, which falls within his normal working hours since he never logs in before 11:00. This is circumstantial, though, since deleted records would make anyone active in the gap window look absent, so I treat it as grounds for further testing and not as proof.
+
+Additional test: Check whether his account has permission to delete log records, using the log system's access-control list and the admin audit trail of delete or truncate commands around 11:50 on each gap day. If a different account executed the deletes, or he lacks the rights, the pattern is coincidence. If his credentials appear, the case is much stronger.
+
+- Do you agree? Yes I agree with this as it isn't 100% proof that David sketch did it but gives us more reasons to want to test it and find out.
 
 ## Part 5 — Holidays
 
 Your baseline/expectation and what the bot found:
 
-[What did you expect, and what did the bot compute?]
+I was expecting for all of the holidays to have far less attempts than normal. The bot found that on 3 of the holidays they reached about 2% of normal attempts on that day but on Independence Day they actually exceeded the normal baseline at 104%.
 
 The agent's take:
 - Agent's answer: [paste it]
