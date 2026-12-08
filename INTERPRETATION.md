@@ -38,14 +38,29 @@ Your baseline/expectation and what the bot found:
 I was expecting for all of the holidays to have far less attempts than normal. The bot found that on 3 of the holidays they reached about 2% of normal attempts on that day but on Independence Day they actually exceeded the normal baseline at 104%.
 
 The agent's take:
-- Agent's answer: [paste it]
-- Do you agree? [yes/no, and why or why not]
+- Agent's answer: Independence Day (2022-07-04) is the one that doesn't match. The other three holidays ran at about 2% of baseline (164 to 180 attempts against roughly 8,000 to 8,450). July 4 had 8,533 attempts, or 103.8% of baseline, as if it were a normal workday.
+
+The composition is also abnormal. Of those 8,533 attempts, 8,458 failed and only 75 succeeded. And 8,444 came from outside the home country. Excluding those, July 4 had only 89 attempts, which is in line with the other holidays. So the normal-looking total is almost entirely foreign failed logins layered on top of a quiet holiday. That pattern is typical of a brute-force or password-spraying attempt, not of staff working.
+
+What I'd investigate:
+
+Did any foreign attempt succeed? Failures are 8,458 against 8,444 non-home attempts, which suggests none did. I'd confirm that by filtering LoginSuccess = Success and Country != home. If there are any, treat it as a potential breach.
+Source profile. Look at the distinct IPs, countries, and ranges, and whether a few IPs account for most attempts. Also look at the timing: a steady rate points to automation, and bursts point to a campaign.
+Targeting. The 73 distinct usernames on that day raise two questions. Which usernames were hit, and were they valid employees, former employees (EndDate before 7/4), or non-employee names? Spraying a few passwords across many accounts looks different from hammering a few accounts.
+Follow-through. Check whether the same IPs or usernames appear on 7/5 and later, and whether any targeted account had a successful login or a location change afterward.
+Log integrity. Check the LogEntry sequence for July 4 for gaps, since a failed-login flood could also be used to mask or bury other activity.
+Controls. Check whether lockout, rate-limiting, or geo-blocking should have triggered. If 8,000+ failures went through unchecked, that is a control finding in itself.
+
+Separately, the baseline you chose for Independence Day includes 7/11 through 8/1 (after the holiday) and 6/6 through 6/27 (before it), which is reasonable. But I'd confirm that no other attack days are inflating those baseline dates, since an inflated baseline would understate how unusual the other holidays look.
+
+
+- Do you agree? Yes, I agree that Independence Say is the one that sticks outs and that following up with this investigation could reveal something.
 
 ## Part 6 — Travel distance
 
 Your threshold and what the bot flagged:
 
-[What threshold or rule did you use, and how many pairs did it flag?]
+I ended up using the haversine formula which measures the standard great-circle distance between two points on a sphere. The bot flagged 46 pairs and all of them come from MPiddlesden66 as the account switches location a lot over too great of distances to be real.
 
 The agent's take:
 - Agent's answer: [paste it]
