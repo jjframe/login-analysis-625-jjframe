@@ -294,3 +294,50 @@ Successful logins by EJeanneau51 that day: 1 — 08:24:40 from Illinois, United 
 | MPiddlesden66 | 46 | 1,762–1,788 | 8.1–23.9 | 74–219 | California → Illinois (20), Illinois → California (26) |
 
 ![Distance vs. time between consecutive U.S. logins](charts/login_distance_vs_time.png)
+
+## Part 7 — Failed-login streaks (no sign of account lockout)
+
+**What was checked:** for every username, attempts in time order, split into unbroken runs of failures; for each run, whether the very next attempt on that account succeeded. **Expectation:** with an account-lockout control (commonly 5 failures in a row), a run of 5+ failures should not be followed directly by a successful login unless the account was reset. Runs of 5+ failures saved to [`failure_streaks.csv`](failure_streaks.csv).
+
+| Fact | Value |
+|---|---|
+| Failure runs (any length) | 188,075 |
+| Runs of 5+ failures in a row | 1,041 |
+| **— next attempt succeeded** | **1,039** |
+| **— success within 30 minutes of the first failure** | **693** |
+| — no success after the run | 2 |
+| Median minutes from first failure to success | 2.1 |
+| Longest run followed by a success | 8,444 |
+
+| Failures in a row | Runs | Next attempt succeeded |
+|---|---|---|
+| 1 | 145,584 | 145,514 (100.0%) |
+| 2 | 31,231 | 31,213 (99.9%) |
+| 3 | 7,945 | 7,942 (100.0%) |
+| 4 | 2,274 | 2,273 (100.0%) |
+| 5 | 703 | 702 (99.9%) |
+| 6 | 218 | 218 (100.0%) |
+| 7 | 73 | 73 (100.0%) |
+| 8 | 25 | 25 (100.0%) |
+| 9 | 11 | 11 (100.0%) |
+| 10 | 4 | 4 (100.0%) |
+| 11+ | 7 | 6 (85.7%) |
+
+Runs of 5+ with no success after them: Admin (1,277 failures, run continues to the end of the log; never logged in successfully at all); NWoodus20 (5 failures, run continues to the end of the log).
+
+### Longest runs
+
+| UserName | Failures in a row | First failure | Last failure | Distinct IPs | Next attempt succeeded | Minutes to success |
+|---|---|---|---|---|---|---|
+| EJeanneau51 | 8,444 | 2022-07-04 04:11:00 | 2022-07-04 06:31:43 | 100 | Yes | 253.7 |
+| Admin | 1,277 | 2022-05-01 10:13:12 | 2022-11-30 19:14:34 | 330 | No later attempt | — |
+| ABragger43 | 16 | 2022-08-23 07:47:48 | 2022-08-24 06:55:07 | 2 | Yes | 1,387.8 |
+| ABragger43 | 15 | 2022-09-19 08:38:26 | 2022-09-20 07:03:23 | 2 | Yes | 1,345.4 |
+| ABragger43 | 11 | 2022-06-23 06:58:22 | 2022-06-23 07:01:49 | 1 | Yes | 3.8 |
+| LMaylor89 | 11 | 2022-09-08 11:14:23 | 2022-09-12 07:51:04 | 1 | Yes | 5,557.2 |
+| MVedeniktov67 | 11 | 2022-09-29 14:15:10 | 2022-09-29 14:20:14 | 1 | Yes | 5.1 |
+| JGuerra86 | 10 | 2022-05-17 14:04:58 | 2022-05-17 14:07:54 | 1 | Yes | 1,191.5 |
+| TButten86 | 10 | 2022-07-08 11:39:25 | 2022-07-10 08:55:55 | 2 | Yes | 2,717.0 |
+| SSpeariett40 | 10 | 2022-07-13 12:24:13 | 2022-07-14 08:06:44 | 2 | Yes | 1,182.8 |
+
+![Failed-login streaks by length](charts/failure_streaks.png)
