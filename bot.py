@@ -50,6 +50,11 @@ AIRLINER_MPH = 500.0         # faster than this = physically impossible
 # IP-geolocation placeholder for "somewhere in the US" — not a real location.
 PLACEHOLDER_LATLON = (38.0, -97.0)
 
+STREAKS_CSV = ROOT / "failure_streaks.csv"
+LOCKOUT_REFERENCE = 5       # a typical lockout blocks the account after this many failures in a row
+LOCKOUT_WINDOW_MIN = 30     # a time-based lockout of this length would still block a quick retry
+STREAK_CHART_CAP = 11       # streak lengths at or above this are grouped into one "11+" bar
+
 INACTIVE_AS_OF = pd.Timestamp("2022-12-01")   # "as of" date for the inactivity test
 INACTIVE_MIN_DAYS = 30                         # flag at or above this many days
 
@@ -936,6 +941,169 @@ def section_distance_flags(logins: pd.DataFrame) -> list[str]:
     return lines
 
 
+def chart_failure_streaks(runs: pd.DataFrame) -> Path:
+    """Bars: number of failure streaks by length (log scale); lengths past the lockout point in red."""
+    CHARTS_DIR.mkdir(exist_ok=True)
+    path = CHARTS_DIR / "failure_streaks.png"
+
+    bucket = runs["Length"].clip(upper=STREAK_CHART_CAP)
+    stats = runs.groupby(bucket).agg(Streaks=("Length", "size"),
+                                     ThenSuccess=("ThenSuccess", "sum"))
+    stats = stats.reindex(range(1, STREAK_CHART_CAP + 1), fill_value=0)  # empty length = 0 streaks
+    labels = [str(k) if k < STREAK_CHART_CAP else f"{k}+" for k in stats.index]
+    past = stats.index >= LOCKOUT_REFERENCE
+    colors = [FLAG_COLOR if p else MUTED_COLOR for p in past]
+
+    fig, ax = plt.subplots(figsize=(9, 5.5), dpi=150)
+    bars = ax.bar(labels, stats["Streaks"].where(stats["Streaks"] > 0), color=colors,
+                  width=0.7, zorder=2)
+    for bar, (k, r), p in zip(bars, stats.iterrows(), past):
+        if r.Streaks == 0:
+            continue
+        text = f"{r.Streaks:,}"
+        if p:
+            text += f"\n{r.ThenSuccess:,} got in"
+        ax.annotate(text, (bar.get_x() + bar.get_width() / 2, r.Streaks), xytext=(0, 3),
+                    textcoords="offset points", ha="center", va="bottom", fontsize=8.5,
+                    color=TEXT_PRIMARY, fontweight="bold" if p else "normal")
+
+    ax.axvline(LOCKOUT_REFERENCE - 1.5, color=TEXT_SECONDARY, linestyle="--", linewidth=1, zorder=3)
+    ax.annotate(f"A {LOCKOUT_REFERENCE}-failure lockout\nwould stop streaks here",
+                (LOCKOUT_REFERENCE - 1.5, 1.0), xycoords=("data", "axes fraction"),
+                xytext=(6, -4), textcoords="offset points", ha="left", va="top",
+                fontsize=8.5, color=TEXT_SECONDARY)
+
+    ax.set_yscale("log")
+    ax.set_ylim(0.7, stats["Streaks"].max() * 8)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    ax.set_title("Unbroken runs of failed logins on one account, by length", loc="left",
+                 fontsize=13, color=TEXT_PRIMARY, pad=24)
+    ax.text(0, 1.02, f"Red = {LOCKOUT_REFERENCE}+ failures in a row; labels: streaks, and how many "
+            "were followed directly by a successful login",
+            transform=ax.transAxes, fontsize=9, color=TEXT_SECONDARY, va="bottom")
+    ax.set_xlabel("Failed attempts in a row (same username)", color=TEXT_SECONDARY)
+    ax.set_ylabel("Number of streaks (log scale)", color=TEXT_SECONDARY)
+    ax.grid(axis="y", color=GRID_COLOR, linewidth=0.8, zorder=0)
+    ax.tick_params(colors=TEXT_SECONDARY, length=0)
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+    ax.spines["bottom"].set_color(TEXT_SECONDARY)
+
+    fig.tight_layout()
+    save_chart(fig, path)
+    plt.close(fig)
+    return path
+
+
+def section_failure_streaks(logins: pd.DataFrame) -> list[str]:
+    """Part 7: runs of consecutive failed logins per account, and whether a success followed."""
+    x = logins.sort_values(["UserName", "Timestamp", "LogEntry"], kind="stable").copy()
+    x["Failed"] = x["LoginSuccess"] == "Failure"
+    by_user = x.groupby("UserName")
+    # A new run starts whenever the outcome changes (or the username changes).
+    x["RunId"] = ((x["Failed"] != by_user["Failed"].shift())
+                  | (x["UserName"] != x["UserName"].shift())).cumsum()
+    x["NextFailed"] = by_user["Failed"].shift(-1)       # null when this is the user's last attempt
+    x["NextTimestamp"] = by_user["Timestamp"].shift(-1)
+    x["NextLogEntry"] = by_user["LogEntry"].shift(-1)
+    x["NextState"] = by_user["State"].shift(-1)
+
+    runs = x[x["Failed"]].groupby("RunId").agg(
+        UserName=("UserName", "first"), Length=("Failed", "size"),
+        FirstFailure=("Timestamp", "min"), LastFailure=("Timestamp", "max"),
+        FirstLogEntry=("LogEntry", "min"), LastLogEntry=("LogEntry", "max"),
+        DistinctIPs=("IPAddress", "nunique"),
+    )
+    # What came right after each run: read from the run's final row. (groupby "last" would skip
+    # nulls and pick up an earlier row's value when the run ends the user's log.)
+    final_rows = x[x["Failed"]].groupby("RunId").tail(1).set_index("RunId")
+    runs = runs.join(final_rows[["NextFailed", "NextTimestamp", "NextLogEntry", "NextState"]])
+    # A run followed by no attempt at all (end of the log) has no outcome: left null, not "failed".
+    runs["ThenSuccess"] = runs["NextFailed"].eq(False)
+    runs["NoLaterAttempt"] = runs["NextFailed"].isna()
+    runs["MinutesFirstFailureToSuccess"] = (
+        (runs["NextTimestamp"] - runs["FirstFailure"]).dt.total_seconds() / 60
+    ).where(runs["ThenSuccess"])
+
+    long_runs = runs[runs["Length"] >= LOCKOUT_REFERENCE]
+    got_in = long_runs[long_runs["ThenSuccess"]]
+    quick = (got_in["MinutesFirstFailureToSuccess"] <= LOCKOUT_WINDOW_MIN).sum()
+
+    out = long_runs.sort_values(["Length", "FirstLogEntry"], ascending=[False, True], kind="stable")
+    out = pd.DataFrame({
+        "UserName": out["UserName"],
+        "FailuresInARow": out["Length"],
+        "FirstFailureLogEntry": out["FirstLogEntry"],
+        "FirstFailure": out["FirstFailure"].dt.strftime("%Y-%m-%d %H:%M:%S"),
+        "LastFailureLogEntry": out["LastLogEntry"],
+        "LastFailure": out["LastFailure"].dt.strftime("%Y-%m-%d %H:%M:%S"),
+        "DistinctIPs": out["DistinctIPs"],
+        "NextAttemptSucceeded": out["NextFailed"].map({False: "Yes", True: "No"}).fillna("No later attempt"),
+        "SuccessLogEntry": out["NextLogEntry"].where(out["ThenSuccess"]).astype("Int64"),
+        "SuccessTime": out["NextTimestamp"].where(out["ThenSuccess"]).dt.strftime("%Y-%m-%d %H:%M:%S"),
+        "SuccessState": out["NextState"].where(out["ThenSuccess"]),
+        "MinutesFirstFailureToSuccess": out["MinutesFirstFailureToSuccess"].round(1),
+    })
+    out.to_csv(STREAKS_CSV, index=False)
+    chart_rel = chart_failure_streaks(runs).relative_to(ROOT).as_posix()
+
+    no_success = long_runs[~long_runs["ThenSuccess"]]
+    ever_succeeded = set(x.loc[~x["Failed"], "UserName"])
+    by_len = runs.groupby(runs["Length"].clip(upper=STREAK_CHART_CAP)).agg(
+        Streaks=("Length", "size"), ThenSuccess=("ThenSuccess", "sum"))
+
+    lines = [
+        "## Part 7 — Failed-login streaks (no sign of account lockout)",
+        "",
+        "**What was checked:** for every username, attempts in time order, split into unbroken runs "
+        "of failures; for each run, whether the very next attempt on that account succeeded. "
+        f"**Expectation:** with an account-lockout control (commonly {LOCKOUT_REFERENCE} failures in a row), "
+        f"a run of {LOCKOUT_REFERENCE}+ failures should not be followed directly by a successful login "
+        "unless the account was reset. "
+        f"Runs of {LOCKOUT_REFERENCE}+ failures saved to [`{STREAKS_CSV.name}`]({STREAKS_CSV.name}).",
+        "",
+        "| Fact | Value |",
+        "|---|---|",
+        f"| Failure runs (any length) | {len(runs):,} |",
+        f"| Runs of {LOCKOUT_REFERENCE}+ failures in a row | {len(long_runs):,} |",
+        f"| **— next attempt succeeded** | **{len(got_in):,}** |",
+        f"| **— success within {LOCKOUT_WINDOW_MIN} minutes of the first failure** | **{quick:,}** |",
+        f"| — no success after the run | {len(no_success):,} |",
+        f"| Median minutes from first failure to success | {got_in['MinutesFirstFailureToSuccess'].median():,.1f} |",
+        f"| Longest run followed by a success | {got_in['Length'].max():,} |",
+        "",
+        "| Failures in a row | Runs | Next attempt succeeded |",
+        "|---|---|---|",
+    ]
+    lines += [
+        f"| {k if k < STREAK_CHART_CAP else f'{k}+'} | {r.Streaks:,} | {r.ThenSuccess:,} "
+        f"({r.ThenSuccess / r.Streaks:.1%}) |"
+        for k, r in by_len.iterrows()
+    ]
+    lines += [
+        "",
+        f"Runs of {LOCKOUT_REFERENCE}+ with no success after them: "
+        + "; ".join(f"{r.UserName} ({r.Length:,} failures, "
+                    + ("run continues to the end of the log" if r.NoLaterAttempt else "next attempt also failed")
+                    + ("; never logged in successfully at all" if r.UserName not in ever_succeeded else "") + ")"
+                    for r in no_success.itertuples()) + ".",
+        "",
+        "### Longest runs",
+        "",
+        "| UserName | Failures in a row | First failure | Last failure | Distinct IPs | Next attempt succeeded "
+        "| Minutes to success |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    lines += [
+        f"| {r.UserName} | {r.FailuresInARow:,} | {r.FirstFailure} | {r.LastFailure} | {r.DistinctIPs} "
+        f"| {r.NextAttemptSucceeded} | "
+        + ("—" if pd.isna(r.MinutesFirstFailureToSuccess) else f"{r.MinutesFirstFailureToSuccess:,.1f}") + " |"
+        for r in out.head(10).itertuples()
+    ]
+    lines += ["", f"![Failed-login streaks by length]({chart_rel})", ""]
+    return lines
+
+
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
@@ -962,6 +1130,7 @@ def main() -> None:
     lines += section_missing_log_entries(logins)
     lines += section_holidays(logins)
     lines += section_distance_flags(logins)
+    lines += section_failure_streaks(logins)
 
     FACTS.write_text("\n".join(lines))
     print(f"Wrote {FACTS.name}")
