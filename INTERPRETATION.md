@@ -54,7 +54,7 @@ Controls. Check whether lockout, rate-limiting, or geo-blocking should have trig
 Separately, the baseline you chose for Independence Day includes 7/11 through 8/1 (after the holiday) and 6/6 through 6/27 (before it), which is reasonable. But I'd confirm that no other attack days are inflating those baseline dates, since an inflated baseline would understate how unusual the other holidays look.
 
 
-- Do you agree? Yes, I agree that Independence Say is the one that sticks outs and that following up with this investigation could reveal something.
+- Do you agree? Yes, I agree that Independence Day is the one that sticks outs and that following up with this investigation could reveal something.
 
 ## Part 6 — Travel distance
 
@@ -63,9 +63,29 @@ Your threshold and what the bot flagged:
 I ended up using the haversine formula which measures the standard great-circle distance between two points on a sphere. The bot flagged 46 pairs and all of them come from MPiddlesden66 as the account switches location a lot over too great of distances to be real.
 
 The agent's take:
-- Agent's answer: [paste it]
-- Do you agree? [yes/no, and why or why not]
+- Agent's answer: All 46 flagged pairs belong to one user, MPiddlesden66, and every pair is the same trip: Illinois (near 40.1, -88.3) and California (near 34.5, -120.1), about 1,760 to 1,790 miles apart. So this is one question about one user, not 46 independent anomalies.
 
+What separates "investigate" from "explainable"
+
+Feasible travel time. Your mph threshold understates the problem. A 12-hour gap is flyable, but 8 hours from a desk login to a desk login on the other coast is not realistic once you add airport time.
+Known versus new location. Both ends here are recurring locations, with the same IPs reused (for example 73.246.117.19 in Illinois and 173.230.116.22 to .24 in California). That rules out one-off VPN or proxy noise, but not a second person or a shared credential.
+Location drift. Small coordinate differences within a state (34.50, 34.45, and 34.42 in California) are imprecise geolocation and can be ignored. The roughly 1,780-mile jump is the same every time, so it isn't noise.
+Frequency and reversals. Occasional trips around holidays are normal, but repeated round trips within a day or two are not.
+Overlap. Every flag has SameDay = False. There is no simultaneous use from both places, which argues against two people sharing the login and for one actor who switches sites overnight.
+Corroboration. Check the ISP and ASN of each IP, device or MFA fingerprints, and HR, PTO, or travel records.
+
+Three calls
+
+Investigate: 2022-06-16 → 06-17. The user was in Illinois (73.246.117.19) at 23:46:07, then in California (173.230.116.243) at 07:53:28. That is 8.12 hours for 1,782 miles, the tightest window in the file. It also follows the 06-13 → 06-14 pair (California to Illinois in 8.64 hours), so there are two near-8-hour coast-to-coast jumps within four days. Travel can't comfortably explain either.
+Explainable: 2022-11-23 → 11-24 (Thanksgiving). The user went from California (22:48) to Illinois (19:14 the next day) over 20.4 hours. The Illinois IP is one they've used many times, and the arrival login breaks their usual ~07:50 routine in a way that fits holiday travel. I'd clear this one, ideally after confirming with a PTO or travel record.
+Not clearable from the logs: 2022-05-04 → 05-06. The user went Illinois to California (12.2 hours), worked a day, then went back to Illinois (12.8 hours). Each hop is feasible alone, but together they make a one-day trip to California. The same shape repeats on 05-11 → 05-13, so it looks like a routine, not travel. I'd escalate it.
+
+The next step is to ask HR or the manager whether this user really splits time between the two sites. If not, pull the ASN and device data for the California IPs, since the 173.230.116.x block is the most likely candidate for a different user, a VPN, or a hosting provider. I also assumed the timestamps are all in one timezone. If they're local times, elapsed hours shift by up to two or three hours, so confirm that first.
+
+
+- Do you agree? Yes, I agree with them that MPiddlesden66 does have multiple flagged areas and that some of them are explainable, but some are not.
+  
 ## Part 7 — What we found on our own
 
 [What did you look for? What (if anything) did you find? Do you think it's worth escalating? What's one additional check that would help you decide?]
+I looked at that there was no sign that accounts were locked out after repeated failures, I found that 1039 runs had 5 or more failures in a row and almost all of them ended with the user getting in, one of the longest was 16 in a row. I think it's worth escalating as this could stop less repeated failures and people who shouldn't get in. One check would be to see how their current lockout and password policy is now and how we could improve on it.
